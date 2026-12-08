@@ -1,0 +1,14 @@
+import { huoqu_shujuku } from "./shujuku.js";
+
+interface WindowRow { window_started_at:string;rpm_used:number;tpm_used:number;rpm_reserved:number;tpm_reserved:number;cooldown_until:string|null;last_limit_type:string|null; }
+const WINDOW_MS=60_000;
+function currentMinute(now=new Date()){return new Date(Math.floor(now.getTime()/WINDOW_MS)*WINDOW_MS).toISOString();}
+export function chaxun_moxing_sulv(platformId:string,modelId:string,rpmLimit:number|null,tpmLimit:number|null,estimatedTokens=0,now=new Date()){
+  const row=huoqu_shujuku().prepare("SELECT * FROM model_rate_windows WHERE platform_id=? AND model_id=?").get(platformId,modelId) as WindowRow|undefined;
+  const start=currentMinute(now);const active=row?.window_started_at===start;const rpmUsed=active?row!.rpm_used:0;const tpmUsed=active?row!.tpm_used:0;const rpmReserved=active?row!.rpm_reserved:0;const tpmReserved=active?row!.tpm_reserved:0;
+  const cooldown=Boolean(row?.cooldown_until&&Date.parse(row.cooldown_until)>now.getTime());const projectedRpm=rpmUsed+rpmReserved+1;const projectedTpm=tpmUsed+tpmReserved+Math.max(0,estimatedTokens);
+  const rpmRatio=rpmLimit&&rpmLimit>0?projectedRpm/rpmLimit:null;const tpmRatio=tpmLimit&&tpmLimit>0?projectedTpm/tpmLimit:null;
+  return{windowStartedAt:start,rpmUsed,tpmUsed,rpmReserved,tpmReserved,projectedRpm,projectedTpm,rpmRatio,tpmRatio,cooldown,cooldownUntil:row?.cooldown_until??null,lastLimitType:row?.last_limit_type??null,available:!cooldown&&(rpmRatio===null||rpmRatio<=.9)&&(tpmRatio===null||tpmRatio<=.9)};
+}
+export function jilu_moxing_yongliang(platformId:string,modelId:string,totalTokens:number){const db=huoqu_shujuku(),start=currentMinute();db.prepare(`INSERT INTO model_rate_windows(platform_id,model_id,window_started_at,rpm_used,tpm_used)VALUES(?,?,?,1,?) ON CONFLICT(platform_id,model_id) DO UPDATE SET window_started_at=excluded.window_started_at,rpm_used=CASE WHEN window_started_at=excluded.window_started_at THEN rpm_used+1 ELSE 1 END,tpm_used=CASE WHEN window_started_at=excluded.window_started_at THEN tpm_used+excluded.tpm_used ELSE excluded.tpm_used END,updated_at=CURRENT_TIMESTAMP`).run(platformId,modelId,start,Math.max(0,totalTokens));return chaxun_moxing_sulv(platformId,modelId,null,null);}
+export function jilu_moxing_429(platformId:string,modelId:string,limitType="unknown",now=new Date()){const start=currentMinute(now),cooldown=new Date(now.getTime()+WINDOW_MS).toISOString();huoqu_shujuku().prepare(`INSERT INTO model_rate_windows(platform_id,model_id,window_started_at,cooldown_until,last_limit_type)VALUES(?,?,?,?,?) ON CONFLICT(platform_id,model_id) DO UPDATE SET cooldown_until=excluded.cooldown_until,last_limit_type=excluded.last_limit_type,updated_at=CURRENT_TIMESTAMP`).run(platformId,modelId,start,cooldown,limitType);return{cooldownUntil:cooldown,limitType};}

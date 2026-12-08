@@ -1,0 +1,18 @@
+{
+  "name": "guonei-damoxing-token-fenpei",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/benji_qidong.mjs",
+    "dev": "node scripts/kaifa_qidong.mjs",
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:service": "npm --prefix apps/service run dev",
+    "build": "npm --prefix apps/web run build && npm --prefix apps/service run build",
+    "test": "npm --prefix apps/service test && npm --prefix apps/web test",
+    "check": "npm --prefix apps/service run check && npm --prefix apps/web run check"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
